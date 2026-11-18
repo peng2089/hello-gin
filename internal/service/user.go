@@ -5,14 +5,23 @@ import (
 	"errors"
 	"regexp"
 
+	"golang.org/x/crypto/bcrypt"
 	"hello-gin/internal/model"
 	"hello-gin/internal/repository"
-	"golang.org/x/crypto/bcrypt"
 )
+
+// RegisterParams 注册入参
+// 参数较多或可能扩展时，使用参数结构体可避免同类型参数顺序传错，并便于后续新增字段
+// 注意：不直接复用 handler 的请求结构体，保持业务层对外部协议的解耦
+type RegisterParams struct {
+	Username string
+	Password string
+	Email    string
+}
 
 // UserService 用户业务逻辑接口
 type UserService interface {
-	Register(ctx context.Context, username, password, email string) (*model.User, error)
+	Register(ctx context.Context, p RegisterParams) (*model.User, error)
 	Login(ctx context.Context, username, password string) (*model.User, error)
 }
 
@@ -26,18 +35,18 @@ func NewUserService(repo repository.UserRepository) UserService {
 }
 
 // Register 注册
-func (s *userService) Register(ctx context.Context, username, password, email string) (*model.User, error) {
-	if err := validateUsername(username); err != nil {
+func (s *userService) Register(ctx context.Context, p RegisterParams) (*model.User, error) {
+	if err := validateUsername(p.Username); err != nil {
 		return nil, err
 	}
-	if err := validatePassword(password); err != nil {
+	if err := validatePassword(p.Password); err != nil {
 		return nil, err
 	}
-	if err := validateEmail(email); err != nil {
+	if err := validateEmail(p.Email); err != nil {
 		return nil, err
 	}
 
-	exists, err := s.repo.ExistsByUsername(ctx, username)
+	exists, err := s.repo.ExistsByUsername(ctx, p.Username)
 	if err != nil {
 		return nil, err
 	}
@@ -45,22 +54,22 @@ func (s *userService) Register(ctx context.Context, username, password, email st
 		return nil, ErrUsernameExist
 	}
 
-	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hashed, err := bcrypt.GenerateFromPassword([]byte(p.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
 	}
 
 	user := &model.User{
-		Username: username,
+		Username: p.Username,
 		Password: string(hashed),
-		Email:    email,
+		Email:    p.Email,
 	}
 	if _, err := s.repo.Create(ctx, user); err != nil {
 		return nil, err
 	}
 
 	// 重新查询，返回包含 created_at 等数据库默认值的完整信息
-	return s.repo.FindByUsername(ctx, username)
+	return s.repo.FindByUsername(ctx, p.Username)
 }
 
 // Login 登录

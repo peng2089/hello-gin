@@ -8,11 +8,12 @@ import (
 	"hello-gin/internal/model"
 	"hello-gin/internal/pkg/errs"
 	"hello-gin/internal/pkg/response"
+	"hello-gin/internal/service"
 )
 
 // UserService 用户业务接口（handler 依赖抽象，便于测试与解耦）
 type UserService interface {
-	Register(ctx context.Context, username, password, email string) (*model.User, error)
+	Register(ctx context.Context, p service.RegisterParams) (*model.User, error)
 	Login(ctx context.Context, username, password string) (*model.User, error)
 }
 
@@ -49,7 +50,11 @@ func (h *UserHandler) Register(c *gin.Context) {
 		return
 	}
 
-	user, err := h.svc.Register(c.Request.Context(), req.Username, req.Password, req.Email)
+	user, err := h.svc.Register(c.Request.Context(), service.RegisterParams{
+		Username: req.Username,
+		Password: req.Password,
+		Email:    req.Email,
+	})
 	if err != nil {
 		response.Error(c, err)
 		return
