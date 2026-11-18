@@ -59,7 +59,7 @@ hello-gin/
 
 ### 1. 准备数据库
 
-确保 MySQL 已创建数据库 `tp.local`（连接信息见 `config.yaml`）。
+确保 MySQL 已创建数据库 `demo`（连接信息见 `config.yaml`）。
 
 ### 2. 安装依赖
 
@@ -80,7 +80,7 @@ go run . -port 18080
 go run . -config /path/to/config.yaml
 ```
 
-程序启动时会**自动建表**（创建 `users` 表），无需手动建表。
+程序启动时会**自动建表**（默认创建 `users` 表，可通过 `table_prefix` 配置表前缀），无需手动建表。
 
 ## 配置说明
 
@@ -98,7 +98,8 @@ mysql:
   port: "3306"
   user: "root"
   password: "123456"
-  dbname: "tp.local"
+  dbname: "demo"
+  table_prefix: ""   # 数据表前缀，如 tp_ 则用户表为 tp_users
 ```
 
 ### 环境变量（部署时推荐使用，避免敏感信息入库）
@@ -112,6 +113,7 @@ mysql:
 | `MYSQL_USER` | 数据库账号 |
 | `MYSQL_PASSWORD` | 数据库密码 |
 | `MYSQL_DBNAME` | 数据库名 |
+| `MYSQL_TABLE_PREFIX` | 数据表前缀 |
 
 ## 接口说明
 
@@ -128,7 +130,7 @@ mysql:
 ```bash
 curl -X POST http://localhost:8080/api/v1/register \
   -H "Content-Type: application/json" \
-  -d '{"username":"alice","password":"123456","email":"alice@example.com"}'
+  -d '{\"username\":\"alice\",\"password\":\"123456\",\"email\":\"alice@example.com\"}'
 ```
 
 登录：
@@ -163,7 +165,7 @@ curl -X POST http://localhost:8080/api/v1/login \
 
 ## 注意事项
 
-1. **数据库准备**：请确保已创建对应数据库（默认 `tp.local`）。
+1. **数据库准备**：请确保已创建对应数据库（默认 `demo`）。
 2. **密码安全**：密码使用 bcrypt 加密存储。
 3. **自动建表**：启动时自动执行迁移，创建所需表。
 4. **端口占用**：若 8080 被占用，用 `-port` 参数指定其他端口。

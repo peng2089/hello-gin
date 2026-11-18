@@ -7,4 +7,5 @@ mysql:
   port: "3306"
   user: "root"
   password: "123456"
-  dbname: "tp.local"
+  dbname: "demo"
+  table_prefix: "tbl_"   # 数据表前缀，如 tp_ 则用户表为 tp_users

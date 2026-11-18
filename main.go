@@ -45,12 +45,12 @@ func main() {
 	defer db.Close()
 
 	// 执行迁移
-	if err := database.Migrate(db); err != nil {
-		log.Fatalf("数据库迁移失败: %v", err)
-	}
+	// if err := database.Migrate(db, cfg.MySQL.TablePrefix); err != nil {
+	// 	log.Fatalf("数据库迁移失败: %v", err)
+	// }
 
 	// 装配路由
-	r := router.SetupRouter(db)
+	r := router.SetupRouter(db, cfg.MySQL.TablePrefix)
 
 	// 创建 HTTP 服务（支持优雅关闭）
 	srv := &http.Server{

@@ -19,11 +19,12 @@ type ServerConfig struct {
 }
 
 type MySQLConfig struct {
-	Host     string `yaml:"host"`
-	Port     string `yaml:"port"`
-	User     string `yaml:"user"`
-	Password string `yaml:"password"`
-	DBName   string `yaml:"dbname"`
+	Host        string `yaml:"host"`
+	Port        string `yaml:"port"`
+	User        string `yaml:"user"`
+	Password    string `yaml:"password"`
+	DBName      string `yaml:"dbname"`
+	TablePrefix string `yaml:"table_prefix"` // 数据表前缀，如 tp_ 表示 tp_users
 }
 
 // Load 加载配置：优先读取环境变量，其次读取 yaml 文件，最后使用默认值
@@ -50,11 +51,12 @@ func defaultConfig() *Config {
 			Mode: "debug",
 		},
 		MySQL: MySQLConfig{
-			Host:     "localhost",
-			Port:     "3306",
-			User:     "root",
-			Password: "123456",
-			DBName:   "tp.local",
+			Host:        "localhost",
+			Port:        "3306",
+			User:        "root",
+			Password:    "123456",
+			DBName:      "demo",
+			TablePrefix: "",
 		},
 	}
 }
@@ -81,6 +83,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("MYSQL_DBNAME"); v != "" {
 		cfg.MySQL.DBName = v
+	}
+	if v := os.Getenv("MYSQL_TABLE_PREFIX"); v != "" {
+		cfg.MySQL.TablePrefix = v
 	}
 }
 

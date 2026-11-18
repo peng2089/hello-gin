@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"time"
 
 	"hello-gin/internal/model"
 )
@@ -17,18 +19,25 @@ type UserRepository interface {
 
 // userRepo 实现
 type userRepo struct {
-	db *sql.DB
+	db          *sql.DB
+	tablePrefix string
 }
 
 // NewUserRepository 构造用户数据访问层
-func NewUserRepository(db *sql.DB) UserRepository {
-	return &userRepo{db: db}
+func NewUserRepository(db *sql.DB, tablePrefix string) UserRepository {
+	return &userRepo{db: db, tablePrefix: tablePrefix}
+}
+
+// usersTable 返回用户表名（含前缀）
+func (r *userRepo) usersTable() string {
+	return "`" + r.tablePrefix + "user`"
 }
 
 func (r *userRepo) Create(ctx context.Context, user *model.User) (int64, error) {
+	now := time.Now().Unix()
 	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO users (username, password, email) VALUES (?, ?, ?)",
-		user.Username, user.Password, user.Email,
+		fmt.Sprintf("INSERT INTO %s (username, password, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)", r.usersTable()),
+		user.Username, user.Password, user.Email, now, now,
 	)
 	if err != nil {
 		return 0, err
@@ -39,7 +48,7 @@ func (r *userRepo) Create(ctx context.Context, user *model.User) (int64, error) 
 func (r *userRepo) FindByUsername(ctx context.Context, username string) (*model.User, error) {
 	var user model.User
 	err := r.db.QueryRowContext(ctx,
-		"SELECT id, username, password, email, created_at FROM users WHERE username = ?",
+		fmt.Sprintf("SELECT id, username, password, email, created_at FROM %s WHERE username = ?", r.usersTable()),
 		username,
 	).Scan(&user.ID, &user.Username, &user.Password, &user.Email, &user.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -54,7 +63,7 @@ func (r *userRepo) FindByUsername(ctx context.Context, username string) (*model.
 func (r *userRepo) ExistsByUsername(ctx context.Context, username string) (bool, error) {
 	var count int
 	err := r.db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM users WHERE username = ?", username,
+		fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE username = ?", r.usersTable()), username,
 	).Scan(&count)
 	if err != nil {
 		return false, err

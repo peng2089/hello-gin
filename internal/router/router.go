@@ -12,9 +12,9 @@ import (
 
 // SetupRouter 装配依赖并注册路由
 // db 由外部注入，便于测试与复用
-func SetupRouter(db *sql.DB) *gin.Engine {
+func SetupRouter(db *sql.DB, tablePrefix string) *gin.Engine {
 	// 依赖装配：repository -> service -> handler
-	userRepo := repository.NewUserRepository(db)
+	userRepo := repository.NewUserRepository(db, tablePrefix)
 	userSvc := service.NewUserService(userRepo)
 	userHandler := handler.NewUserHandler(userSvc)
 

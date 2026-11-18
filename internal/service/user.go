@@ -68,7 +68,7 @@ func (s *userService) Register(ctx context.Context, p RegisterParams) (*model.Us
 		return nil, err
 	}
 
-	// 重新查询，返回包含 created_at 等数据库默认值的完整信息
+	// 重新查询，返回包含 created_at 等完整信息
 	return s.repo.FindByUsername(ctx, p.Username)
 }
 

@@ -7,6 +7,11 @@ bin/
 # 配置文件（如需提交模板，可保留 config.yaml.example）
 # config.yaml
 
+# 环境变量文件（真实密钥不入库，模板见 .env.example）
+.env
+.env.local
+.env.*.local
+
 # 日志
 *.log
 
