@@ -1,0 +1,19 @@
+# 二进制文件
+*.exe
+*.exe~
+server
+bin/
+
+# 配置文件（如需提交模板，可保留 config.yaml.example）
+# config.yaml
+
+# 日志
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# 系统文件
+.DS_Store

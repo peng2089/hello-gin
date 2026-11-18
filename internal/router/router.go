@@ -1,0 +1,36 @@
+package router
+
+import (
+	"database/sql"
+
+	"github.com/gin-gonic/gin"
+
+	"hello-gin/internal/handler"
+	"hello-gin/internal/repository"
+	"hello-gin/internal/service"
+)
+
+// SetupRouter 装配依赖并注册路由
+// db 由外部注入，便于测试与复用
+func SetupRouter(db *sql.DB) *gin.Engine {
+	// 依赖装配：repository -> service -> handler
+	userRepo := repository.NewUserRepository(db)
+	userSvc := service.NewUserService(userRepo)
+	userHandler := handler.NewUserHandler(userSvc)
+
+	r := gin.Default()
+
+	// 健康检查
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{"status": "ok"})
+	})
+
+	// API v1 路由组
+	v1 := r.Group("/api/v1")
+	{
+		v1.POST("/register", userHandler.Register)
+		v1.POST("/login", userHandler.Login)
+	}
+
+	return r
+}
