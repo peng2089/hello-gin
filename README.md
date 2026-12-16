@@ -75,6 +75,9 @@ hello-gin/
 ### 2. 安装依赖
 
 ```bash
+# 配置proxy
+go env -w GOPROXY=https://goproxy.cn,direct
+
 go mod tidy
 ```
 
