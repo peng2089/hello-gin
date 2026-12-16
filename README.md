@@ -31,6 +31,11 @@ hello-gin/
 │   │   └── errors.go           # 业务错误码定义
 │   ├── handler/                # HTTP 处理器层（参数绑定、调用 service）
 │   │   └── user.go
+│   ├── middleware/             # 中间件层
+│   │   ├── request_id.go       # Request ID 生成与透传
+│   │   ├── logger.go           # 访问日志
+│   │   ├── recovery.go         # panic 捕获
+│   │   └── auth.go             # JWT 签发、解析与鉴权
 │   ├── router/                 # 路由装配（依赖注入）
 │   │   └── router.go
 │   ├── database/               # 数据库连接与迁移
@@ -55,6 +60,7 @@ hello-gin/
 | repository | 数据库 CRUD | model |
 | model | 持久化模型定义（不对外暴露） | 无 |
 | dto | 对外请求/响应协议定义 | model（仅响应转换） |
+| middleware | RequestID、日志、panic 恢复、JWT 鉴权 | pkg/response、pkg/errs |
 
 > 通过接口解耦：handler 依赖 service 接口、service 依赖 repository 接口，便于单元测试与替换实现。
 
@@ -82,6 +88,26 @@ go run . -port 18080
 # 指定配置文件
 go run . -config /path/to/config.yaml
 ```
+
+## 中间件与鉴权
+
+全局中间件顺序：`RequestID` → `Logger` → `Recovery`（每个响应带 `X-Request-ID` 头，日志与 panic 堆栈均关联该 ID）。
+
+JWT 鉴权：
+
+- 签发：`middleware.GenerateToken(secret, ttl, userID, username)`
+- 鉴权中间件：`middleware.Auth(secret)`，校验 `Authorization: Bearer <token>`，通过后可通过 `middleware.GetUserID(c)` / `middleware.GetUsername(c)` 获取用户信息
+- 受保护路由组使用方式：
+
+```go
+v1Auth := v1.Group("")
+v1Auth.Use(middleware.Auth(cfg.JWT.Secret))
+{
+    // v1Auth.GET("/profile", userHandler.Profile)
+}
+```
+
+配置项 `jwt.secret`、`jwt.expire_hours`（环境变量 `JWT_SECRET`、`JWT_EXPIRE_HOURS`）。生产环境务必替换默认 secret。
 
 程序启动时会**自动建表**（默认创建 `users` 表，可通过 `table_prefix` 配置表前缀），无需手动建表。
 
@@ -117,6 +143,8 @@ mysql:
 | `MYSQL_PASSWORD` | 数据库密码 |
 | `MYSQL_DBNAME` | 数据库名 |
 | `MYSQL_TABLE_PREFIX` | 数据表前缀 |
+| `JWT_SECRET` | JWT 签名密钥 |
+| `JWT_EXPIRE_HOURS` | JWT 有效期（小时） |
 
 ## 接口说明
 

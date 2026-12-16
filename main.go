@@ -50,7 +50,7 @@ func main() {
 	// }
 
 	// 装配路由
-	r := router.SetupRouter(db, cfg.MySQL.TablePrefix)
+	r := router.SetupRouter(db, cfg.MySQL.TablePrefix, cfg.JWT.Secret)
 
 	// 创建 HTTP 服务（支持优雅关闭）
 	srv := &http.Server{

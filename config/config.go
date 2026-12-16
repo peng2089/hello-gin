@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -11,6 +12,13 @@ import (
 type Config struct {
 	Server ServerConfig `yaml:"server"`
 	MySQL  MySQLConfig  `yaml:"mysql"`
+	JWT    JWTConfig    `yaml:"jwt"`
+}
+
+// JWTConfig JWT 相关配置
+type JWTConfig struct {
+	Secret      string `yaml:"secret"`
+	ExpireHours int    `yaml:"expire_hours"` // Token 有效期（小时）
 }
 
 type ServerConfig struct {
@@ -58,6 +66,10 @@ func defaultConfig() *Config {
 			DBName:      "demo",
 			TablePrefix: "",
 		},
+		JWT: JWTConfig{
+			Secret:      "change-me-in-production",
+			ExpireHours: 24,
+		},
 	}
 }
 
@@ -86,6 +98,14 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("MYSQL_TABLE_PREFIX"); v != "" {
 		cfg.MySQL.TablePrefix = v
+	}
+	if v := os.Getenv("JWT_SECRET"); v != "" {
+		cfg.JWT.Secret = v
+	}
+	if v := os.Getenv("JWT_EXPIRE_HOURS"); v != "" {
+		if h, err := strconv.Atoi(v); err == nil && h > 0 {
+			cfg.JWT.ExpireHours = h
+		}
 	}
 }
 

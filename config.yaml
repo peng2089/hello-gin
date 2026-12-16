@@ -9,3 +9,7 @@ mysql:
   password: "123456"
   dbname: "demo"
   table_prefix: "tbl_"   # 数据表前缀，如 tp_ 则用户表为 tp_users
+
+jwt:
+  secret: "change-me-in-production"
+  expire_hours: 24
