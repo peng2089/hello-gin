@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"hello-gin/internal/dto"
 	"hello-gin/internal/model"
 	"hello-gin/internal/pkg/errs"
 	"hello-gin/internal/pkg/response"
@@ -27,24 +28,11 @@ func NewUserHandler(svc UserService) *UserHandler {
 	return &UserHandler{svc: svc}
 }
 
-// RegisterRequest 注册请求
-type RegisterRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
-	Email    string `json:"email"`
-}
-
-// LoginRequest 登录请求
-type LoginRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
-}
-
 // Register 用户注册
 // @Summary 用户注册
 // @Router /api/v1/register [post]
 func (h *UserHandler) Register(c *gin.Context) {
-	var req RegisterRequest
+	var req dto.RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.Error(c, errs.ErrBadRequest)
 		return
@@ -60,14 +48,14 @@ func (h *UserHandler) Register(c *gin.Context) {
 		return
 	}
 
-	response.SuccessWithMessage(c, "注册成功", user)
+	response.SuccessWithMessage(c, "注册成功", dto.NewUserResponse(user))
 }
 
 // Login 用户登录
 // @Summary 用户登录
 // @Router /api/v1/login [post]
 func (h *UserHandler) Login(c *gin.Context) {
-	var req LoginRequest
+	var req dto.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.Error(c, errs.ErrBadRequest)
 		return
@@ -79,5 +67,5 @@ func (h *UserHandler) Login(c *gin.Context) {
 		return
 	}
 
-	response.SuccessWithMessage(c, "登录成功", user)
+	response.SuccessWithMessage(c, "登录成功", dto.NewUserResponse(user))
 }

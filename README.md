@@ -20,7 +20,9 @@ hello-gin/
 ├── config/
 │   └── config.go               # 配置加载（yaml + 环境变量覆盖 + 默认值）
 ├── internal/                   # 私有业务代码
-│   ├── model/                  # 数据模型
+│   ├── model/                  # 持久化模型（仅数据库字段，无 json tag）
+│   │   └── user.go
+│   ├── dto/                    # 对外协议结构（请求/响应，含校验与字段白名单）
 │   │   └── user.go
 │   ├── repository/              # 数据访问层（接口 + 实现）
 │   │   └── user.go
@@ -48,10 +50,11 @@ hello-gin/
 
 | 层 | 职责 | 依赖 |
 |----|------|------|
-| handler | 绑定请求参数、调用 service、返回统一响应 | service 接口 |
-| service | 业务逻辑、事务编排、密码加密 | repository 接口 |
-| repository | 数据库 CRUD | 模型 |
-| model | 数据模型定义 | 无 |
+| handler | 绑定 dto 请求参数、调用 service、将 model 转为 dto 响应 | service 接口、dto、model |
+| service | 业务逻辑、事务编排、密码加密 | repository 接口、model |
+| repository | 数据库 CRUD | model |
+| model | 持久化模型定义（不对外暴露） | 无 |
+| dto | 对外请求/响应协议定义 | model（仅响应转换） |
 
 > 通过接口解耦：handler 依赖 service 接口、service 依赖 repository 接口，便于单元测试与替换实现。
 
@@ -157,11 +160,12 @@ curl -X POST http://localhost:8080/api/v1/login \
 
 以添加「文章（article）」为例：
 
-1. **model**：在 `internal/model/` 新建 `article.go` 定义结构体。
-2. **repository**：在 `internal/repository/` 新建 `article.go`，定义 `ArticleRepository` 接口并实现。
-3. **service**：在 `internal/service/` 新建 `article.go`，定义业务逻辑；错误码加到 `errors.go`。
-4. **handler**：在 `internal/handler/` 新建 `article.go`，绑定参数并调用 service。
-5. **router**：在 `internal/router/router.go` 中装配依赖并注册路由。
+1. **model**：在 `internal/model/` 新建 `article.go` 定义持久化结构体。
+2. **dto**：在 `internal/dto/` 新建 `article.go` 定义请求/响应结构体及 model 到响应的转换函数。
+3. **repository**：在 `internal/repository/` 新建 `article.go`，定义 `ArticleRepository` 接口并实现。
+4. **service**：在 `internal/service/` 新建 `article.go`，定义业务逻辑；错误码加到 `errors.go`。
+5. **handler**：在 `internal/handler/` 新建 `article.go`，绑定 dto 请求参数并调用 service。
+6. **router**：在 `internal/router/router.go` 中装配依赖并注册路由。
 
 ## 注意事项
 

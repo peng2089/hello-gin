@@ -35,6 +35,8 @@ func (r *userRepo) usersTable() string {
 
 func (r *userRepo) Create(ctx context.Context, user *model.User) (int64, error) {
 	now := time.Now().Unix()
+	user.CreatedAt = now
+	user.UpdatedAt = now
 	result, err := r.db.ExecContext(ctx,
 		fmt.Sprintf("INSERT INTO %s (username, password, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)", r.usersTable()),
 		user.Username, user.Password, user.Email, now, now,
@@ -48,9 +50,9 @@ func (r *userRepo) Create(ctx context.Context, user *model.User) (int64, error) 
 func (r *userRepo) FindByUsername(ctx context.Context, username string) (*model.User, error) {
 	var user model.User
 	err := r.db.QueryRowContext(ctx,
-		fmt.Sprintf("SELECT id, username, password, email, created_at FROM %s WHERE username = ?", r.usersTable()),
+		fmt.Sprintf("SELECT id, username, password, email, created_at, updated_at FROM %s WHERE username = ?", r.usersTable()),
 		username,
-	).Scan(&user.ID, &user.Username, &user.Password, &user.Email, &user.CreatedAt)
+	).Scan(&user.ID, &user.Username, &user.Password, &user.Email, &user.CreatedAt, &user.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
