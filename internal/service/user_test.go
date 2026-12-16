@@ -10,7 +10,10 @@ import (
 	"hello-gin/internal/model"
 )
 
+type svcCtxKey struct{}
+
 type mockRepo struct {
+	lastCtx     context.Context
 	users       map[string]*model.User
 	createErr   error
 	findErr     error
@@ -23,6 +26,7 @@ func newMockRepo() *mockRepo {
 }
 
 func (m *mockRepo) Create(ctx context.Context, user *model.User) (int64, error) {
+	m.lastCtx = ctx
 	if m.createErr != nil {
 		return 0, m.createErr
 	}
@@ -34,6 +38,7 @@ func (m *mockRepo) Create(ctx context.Context, user *model.User) (int64, error) 
 }
 
 func (m *mockRepo) FindByUsername(ctx context.Context, username string) (*model.User, error) {
+	m.lastCtx = ctx
 	if m.findErr != nil {
 		return nil, m.findErr
 	}
@@ -46,6 +51,7 @@ func (m *mockRepo) FindByUsername(ctx context.Context, username string) (*model.
 }
 
 func (m *mockRepo) ExistsByUsername(ctx context.Context, username string) (bool, error) {
+	m.lastCtx = ctx
 	if m.existsErr != nil {
 		return false, m.existsErr
 	}
@@ -161,4 +167,36 @@ func TestLoginRepoError(t *testing.T) {
 	if _, err := svc.Login(context.Background(), "alice", "123456"); err == nil {
 		t.Fatal("expected repo error")
 	}
+}
+
+func TestServicePassesContextToRepository(t *testing.T) {
+	repo := newMockRepo()
+	svc := NewUserService(repo)
+	ctx := context.WithValue(context.Background(), svcCtxKey{}, "trace")
+
+	if _, err := svc.Register(ctx, RegisterParams{Username: "alice", Password: "123456"}); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if repo.lastCtx == nil || repo.lastCtx.Value(svcCtxKey{}) != "trace" {
+		t.Fatal("register ctx not propagated to repository")
+	}
+
+	repo = newMockRepo()
+	repo.users["alice"] = &model.User{ID: 1, Username: "alice", Password: string(mustHash(t, "123456"))}
+	svc = NewUserService(repo)
+	if _, err := svc.Login(ctx, "alice", "123456"); err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+	if repo.lastCtx == nil || repo.lastCtx.Value(svcCtxKey{}) != "trace" {
+		t.Fatal("login ctx not propagated to repository")
+	}
+}
+
+func mustHash(t *testing.T, pwd string) []byte {
+	t.Helper()
+	hash, err := bcrypt.GenerateFromPassword([]byte(pwd), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hash
 }

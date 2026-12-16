@@ -147,3 +147,38 @@ func TestRegisterUnknownError(t *testing.T) {
 		t.Fatalf("unexpected response: %d %+v", code, body)
 	}
 }
+
+type ctxKey struct{}
+
+func TestHandlerPassesRequestContext(t *testing.T) {
+	want := "trace-ctx"
+	svc := &mockUserService{
+		registerFn: func(ctx context.Context, _ service.RegisterParams) (*model.User, error) {
+			if ctx.Value(ctxKey{}) != want {
+				t.Fatalf("register ctx not propagated: %v", ctx.Value(ctxKey{}))
+			}
+			return &model.User{ID: 1, Username: "alice"}, nil
+		},
+		loginFn: func(ctx context.Context, _, _ string) (*model.User, error) {
+			if ctx.Value(ctxKey{}) != want {
+				t.Fatalf("login ctx not propagated: %v", ctx.Value(ctxKey{}))
+			}
+			return &model.User{ID: 1, Username: "alice"}, nil
+		},
+	}
+	r := setupRouter(svc)
+
+	for _, tc := range []struct{ path, body string }{
+		{"/register", `{"username":"alice","password":"123456"}`},
+		{"/login", `{"username":"alice","password":"123456"}`},
+	} {
+		req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
+		req = req.WithContext(context.WithValue(context.Background(), ctxKey{}, want))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: want 200, got %d: %s", tc.path, w.Code, w.Body.String())
+		}
+	}
+}

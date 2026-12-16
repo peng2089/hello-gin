@@ -63,6 +63,8 @@ hello-gin/
 | middleware | RequestID、日志、panic 恢复、JWT 鉴权 | pkg/response、pkg/errs |
 
 > 通过接口解耦：handler 依赖 service 接口、service 依赖 repository 接口，便于单元测试与替换实现。
+>
+> 上下文约定：`handler → service → repository` 的调用方法首参统一为 `ctx context.Context`，handler 传入 `c.Request.Context()`，service 原样透传，用于超时控制、链路追踪与取消信号。
 
 ## 快速开始
 
