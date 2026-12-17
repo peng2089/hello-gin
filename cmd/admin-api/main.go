@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -21,27 +23,70 @@ import (
 // version 由构建参数注入
 var version = "dev"
 
-func main() {
-	configPath := flag.String("config", "", "可选 YAML 配置文件路径")
-	envPath := flag.String("env", "deploy/env/admin-api.env", "环境变量文件路径（不存在则忽略）")
-	port := flag.String("port", "", "服务监听端口（覆盖配置）")
-	flag.Parse()
+const defaultEnvPath = "deploy/env/admin-api.env"
 
-	// 1. 加载配置：环境变量 > env 文件 > YAML > 默认值
-	if err := config.LoadEnvFile(*envPath); err != nil {
-		log.Fatalf("加载环境变量文件失败: %v", err)
+// cliOptions 命令行参数
+type cliOptions struct {
+	configPath string
+	envPath    string
+	port       string
+}
+
+// parseOptions 解析命令行参数（独立函数便于单测）
+func parseOptions(args []string, defaultEnv string) (cliOptions, error) {
+	fs := flag.NewFlagSet("admin-api", flag.ContinueOnError)
+	var opts cliOptions
+	fs.StringVar(&opts.configPath, "config", "", "可选 YAML 配置文件路径")
+	fs.StringVar(&opts.envPath, "env", defaultEnv, "环境变量文件路径（不存在则忽略）")
+	fs.StringVar(&opts.port, "port", "", "服务监听端口（覆盖配置）")
+	if err := fs.Parse(args); err != nil {
+		return cliOptions{}, err
 	}
-	cfg, err := config.Load(*configPath)
+	return opts, nil
+}
+
+// loadConfig 加载配置：环境变量 > env 文件 > YAML > 默认值，并应用端口覆盖
+func loadConfig(opts cliOptions) (*config.Config, error) {
+	if err := config.LoadEnvFile(opts.envPath); err != nil {
+		return nil, fmt.Errorf("加载环境变量文件失败: %w", err)
+	}
+	cfg, err := config.Load(opts.configPath)
 	if err != nil {
-		log.Fatalf("加载配置失败: %v", err)
+		return nil, fmt.Errorf("加载配置失败: %w", err)
 	}
-	if *port != "" {
-		cfg.Server.Port = *port
+	if opts.port != "" {
+		cfg.Server.Port = opts.port
+	}
+	return cfg, nil
+}
+
+// setupRouter 装配 admin-api 依赖与路由
+func setupRouter(db *sql.DB, cfg *config.Config) *gin.Engine {
+	userRepo := persistence.NewUserRepository(db, cfg.MySQL.TablePrefix)
+	userSvc := user.NewService(userRepo)
+	return admin.SetupRouter(
+		userSvc,
+		cfg.Admin.Username,
+		cfg.Admin.Password,
+		cfg.JWT.AdminSecret,
+		time.Duration(cfg.JWT.AdminExpireHours)*time.Hour,
+	)
+}
+
+func main() {
+	opts, err := parseOptions(os.Args[1:], defaultEnvPath)
+	if err != nil {
+		log.Fatalf("解析参数失败: %v", err)
+	}
+
+	cfg, err := loadConfig(opts)
+	if err != nil {
+		log.Fatalf("%v", err)
 	}
 
 	gin.SetMode(cfg.Server.Mode)
 
-	// 2. 初始化数据库并执行迁移
+	// 初始化数据库并执行迁移
 	db, err := persistence.New(cfg.MySQL)
 	if err != nil {
 		log.Fatalf("数据库初始化失败: %v", err)
@@ -52,18 +97,9 @@ func main() {
 		log.Fatalf("数据库迁移失败: %v", err)
 	}
 
-	// 3. 装配依赖与路由（admin 使用独立 JWT 密钥与有效期）
-	userRepo := persistence.NewUserRepository(db, cfg.MySQL.TablePrefix)
-	userSvc := user.NewService(userRepo)
-	r := admin.SetupRouter(
-		userSvc,
-		cfg.Admin.Username,
-		cfg.Admin.Password,
-		cfg.JWT.AdminSecret,
-		time.Duration(cfg.JWT.AdminExpireHours)*time.Hour,
-	)
+	r := setupRouter(db, cfg)
 
-	// 4. 启动 HTTP 服务与优雅关闭
+	// 启动 HTTP 服务与优雅关闭
 	srv := &http.Server{Addr: ":" + cfg.Server.Port, Handler: r}
 
 	go func() {
