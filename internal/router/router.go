@@ -2,6 +2,7 @@ package router
 
 import (
 	"database/sql"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -13,11 +14,11 @@ import (
 
 // SetupRouter 装配依赖并注册路由
 // db 由外部注入，便于测试与复用
-func SetupRouter(db *sql.DB, tablePrefix, jwtSecret string) *gin.Engine {
+func SetupRouter(db *sql.DB, tablePrefix, jwtSecret string, jwtTTL time.Duration) *gin.Engine {
 	// 依赖装配：repository -> service -> handler
 	userRepo := repository.NewUserRepository(db, tablePrefix)
 	userSvc := service.NewUserService(userRepo)
-	userHandler := handler.NewUserHandler(userSvc)
+	userHandler := handler.NewUserHandler(userSvc, jwtSecret, jwtTTL)
 
 	r := gin.New()
 	// 全局中间件：RequestID -> Logger -> Recovery
@@ -35,12 +36,12 @@ func SetupRouter(db *sql.DB, tablePrefix, jwtSecret string) *gin.Engine {
 		v1.POST("/login", userHandler.Login)
 	}
 
-	// 需要鉴权的路由组示例（使用 middleware.Auth(jwtSecret)）
-	// v1Auth := v1.Group("")
-	// v1Auth.Use(middleware.Auth(jwtSecret))
-	// {
-	// 	v1Auth.GET("/profile", userHandler.Profile)
-	// }
+	// 需要鉴权的路由组
+	v1Auth := v1.Group("")
+	v1Auth.Use(middleware.Auth(jwtSecret))
+	{
+		v1Auth.GET("/profile", userHandler.Profile)
+	}
 
 	return r
 }

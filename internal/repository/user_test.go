@@ -218,3 +218,47 @@ func TestExistsByUsernameQueryError(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestFindByIDFound(t *testing.T) {
+	var gotQuery string
+	var gotArgs []driver.NamedValue
+	f := newFakeDB(t, nil, func(q string, args []driver.NamedValue) (driver.Rows, error) {
+		gotQuery, gotArgs = q, args
+		return &fakeRows{
+			cols: []string{"id", "username", "password", "email", "created_at", "updated_at"},
+			data: [][]driver.Value{{int64(9), "alice", "hash", "a@example.com", int64(100), int64(200)}},
+		}, nil
+	})
+	repo := NewUserRepository(f.db, "tp_")
+	u, err := repo.FindByID(context.Background(), 9)
+	if err != nil {
+		t.Fatalf("FindByID: %v", err)
+	}
+	if u == nil || u.ID != 9 || u.Username != "alice" {
+		t.Fatalf("unexpected user: %+v", u)
+	}
+	if !strings.Contains(gotQuery, "`tp_user`") || !strings.Contains(gotQuery, "WHERE id = ?") {
+		t.Fatalf("unexpected query: %s", gotQuery)
+	}
+	if len(gotArgs) != 1 || gotArgs[0].Value != int64(9) {
+		t.Fatalf("unexpected args: %+v", gotArgs)
+	}
+}
+
+func TestFindByIDNotFoundAndError(t *testing.T) {
+	f := newFakeDB(t, nil, func(string, []driver.NamedValue) (driver.Rows, error) {
+		return &fakeRows{cols: []string{"id", "username", "password", "email", "created_at", "updated_at"}}, nil
+	})
+	repo := NewUserRepository(f.db, "")
+	if u, err := repo.FindByID(context.Background(), 1); err != nil || u != nil {
+		t.Fatalf("want nil,nil; got %+v %v", u, err)
+	}
+
+	f = newFakeDB(t, nil, func(string, []driver.NamedValue) (driver.Rows, error) {
+		return nil, errors.New("query failed")
+	})
+	repo = NewUserRepository(f.db, "")
+	if _, err := repo.FindByID(context.Background(), 1); err == nil {
+		t.Fatal("expected error")
+	}
+}

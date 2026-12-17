@@ -23,6 +23,21 @@ type UserResponse struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
+// LoginResponse 登录响应：包含 token 与用户信息
+// 内嵌 UserResponse 使用户字段与 token 位于同一层级
+type LoginResponse struct {
+	Token string `json:"token"`
+	*UserResponse
+}
+
+// NewLoginResponse 构造登录响应
+func NewLoginResponse(token string, user *model.User) *LoginResponse {
+	return &LoginResponse{
+		Token:        token,
+		UserResponse: NewUserResponse(user),
+	}
+}
+
 // NewUserResponse 将持久化模型转换为对外响应
 func NewUserResponse(user *model.User) *UserResponse {
 	if user == nil {

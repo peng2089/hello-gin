@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"hello-gin/internal/middleware"
 	"hello-gin/internal/model"
 	"hello-gin/internal/pkg/errs"
 	"hello-gin/internal/service"
@@ -19,6 +21,7 @@ import (
 type mockUserService struct {
 	registerFn func(ctx context.Context, p service.RegisterParams) (*model.User, error)
 	loginFn    func(ctx context.Context, username, password string) (*model.User, error)
+	getByIDFn  func(ctx context.Context, id int64) (*model.User, error)
 }
 
 func (m *mockUserService) Register(ctx context.Context, p service.RegisterParams) (*model.User, error) {
@@ -29,12 +32,16 @@ func (m *mockUserService) Login(ctx context.Context, username, password string) 
 	return m.loginFn(ctx, username, password)
 }
 
+func (m *mockUserService) GetByID(ctx context.Context, id int64) (*model.User, error) {
+	return m.getByIDFn(ctx, id)
+}
+
 func init() {
 	gin.SetMode(gin.TestMode)
 }
 
 func setupRouter(svc UserService) *gin.Engine {
-	h := NewUserHandler(svc)
+	h := NewUserHandler(svc, "test-secret", time.Hour)
 	r := gin.New()
 	r.POST("/register", h.Register)
 	r.POST("/login", h.Login)
@@ -115,6 +122,13 @@ func TestLoginSuccess(t *testing.T) {
 	if data["id"].(float64) != 2 || data["username"] != "alice" {
 		t.Fatalf("unexpected data: %+v", data)
 	}
+	token, ok := data["token"].(string)
+	if !ok || token == "" {
+		t.Fatalf("missing token: %+v", data)
+	}
+	if _, err := middleware.ParseToken("test-secret", token); err != nil {
+		t.Fatalf("issued token invalid: %v", err)
+	}
 }
 
 func TestLoginBadRequestAndError(t *testing.T) {
@@ -165,6 +179,12 @@ func TestHandlerPassesRequestContext(t *testing.T) {
 			}
 			return &model.User{ID: 1, Username: "alice"}, nil
 		},
+		getByIDFn: func(ctx context.Context, _ int64) (*model.User, error) {
+			if ctx.Value(ctxKey{}) != want {
+				t.Fatalf("profile ctx not propagated: %v", ctx.Value(ctxKey{}))
+			}
+			return &model.User{ID: 1, Username: "alice"}, nil
+		},
 	}
 	r := setupRouter(svc)
 
@@ -180,5 +200,65 @@ func TestHandlerPassesRequestContext(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: want 200, got %d: %s", tc.path, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestProfileSuccess(t *testing.T) {
+	svc := &mockUserService{
+		getByIDFn: func(_ context.Context, id int64) (*model.User, error) {
+			if id != 7 {
+				t.Fatalf("unexpected user id: %d", id)
+			}
+			return &model.User{ID: 7, Username: "alice", Email: "a@example.com", CreatedAt: 100}, nil
+		},
+	}
+	h := NewUserHandler(svc, "test-secret", time.Hour)
+	r := gin.New()
+	r.Use(middleware.Auth("test-secret"))
+	r.GET("/profile", h.Profile)
+
+	token, err := middleware.GenerateToken("test-secret", time.Hour, 7, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/profile", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"username":"alice"`) {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+}
+
+func TestProfileUnauthorizedAndNotFound(t *testing.T) {
+	svc := &mockUserService{
+		getByIDFn: func(context.Context, int64) (*model.User, error) {
+			return nil, service.ErrUserNotFound
+		},
+	}
+	h := NewUserHandler(svc, "test-secret", time.Hour)
+	r := gin.New()
+	r.Use(middleware.Auth("test-secret"))
+	r.GET("/profile", h.Profile)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/profile", nil))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401 without token, got %d", w.Code)
+	}
+
+	token, err := middleware.GenerateToken("test-secret", time.Hour, 7, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/profile", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401 when user missing, got %d", w.Code)
 	}
 }

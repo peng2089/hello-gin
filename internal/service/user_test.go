@@ -50,6 +50,20 @@ func (m *mockRepo) FindByUsername(ctx context.Context, username string) (*model.
 	return &cp, nil
 }
 
+func (m *mockRepo) FindByID(ctx context.Context, id int64) (*model.User, error) {
+	m.lastCtx = ctx
+	if m.findErr != nil {
+		return nil, m.findErr
+	}
+	for _, u := range m.users {
+		if u.ID == id {
+			cp := *u
+			return &cp, nil
+		}
+	}
+	return nil, nil
+}
+
 func (m *mockRepo) ExistsByUsername(ctx context.Context, username string) (bool, error) {
 	m.lastCtx = ctx
 	if m.existsErr != nil {
@@ -199,4 +213,40 @@ func mustHash(t *testing.T, pwd string) []byte {
 		t.Fatal(err)
 	}
 	return hash
+}
+
+func TestGetByID(t *testing.T) {
+	repo := newMockRepo()
+	repo.users["alice"] = &model.User{ID: 1, Username: "alice"}
+	svc := NewUserService(repo)
+
+	user, err := svc.GetByID(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if user.Username != "alice" {
+		t.Fatalf("unexpected user: %+v", user)
+	}
+
+	if _, err := svc.GetByID(context.Background(), 99); !errors.Is(err, ErrUserNotFound) {
+		t.Fatalf("want ErrUserNotFound, got %v", err)
+	}
+
+	repo.findErr = errors.New("db down")
+	if _, err := svc.GetByID(context.Background(), 1); err == nil {
+		t.Fatal("expected repo error")
+	}
+}
+
+func TestGetByIDPassesContext(t *testing.T) {
+	repo := newMockRepo()
+	repo.users["alice"] = &model.User{ID: 1, Username: "alice"}
+	svc := NewUserService(repo)
+	ctx := context.WithValue(context.Background(), svcCtxKey{}, "trace")
+	if _, err := svc.GetByID(ctx, 1); err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if repo.lastCtx == nil || repo.lastCtx.Value(svcCtxKey{}) != "trace" {
+		t.Fatal("ctx not propagated to repository")
+	}
 }

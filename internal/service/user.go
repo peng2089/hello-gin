@@ -23,6 +23,7 @@ type RegisterParams struct {
 type UserService interface {
 	Register(ctx context.Context, p RegisterParams) (*model.User, error)
 	Login(ctx context.Context, username, password string) (*model.User, error)
+	GetByID(ctx context.Context, id int64) (*model.User, error)
 }
 
 type userService struct {
@@ -90,6 +91,18 @@ func (s *userService) Login(ctx context.Context, username, password string) (*mo
 		return nil, ErrPasswordIncorrect
 	}
 
+	return user, nil
+}
+
+// GetByID 按 ID 查询用户（用于已登录用户的资料接口）
+func (s *userService) GetByID(ctx context.Context, id int64) (*model.User, error) {
+	user, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, ErrUserNotFound
+	}
 	return user, nil
 }
 

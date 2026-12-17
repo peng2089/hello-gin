@@ -14,6 +14,7 @@ import (
 type UserRepository interface {
 	Create(ctx context.Context, user *model.User) (int64, error)
 	FindByUsername(ctx context.Context, username string) (*model.User, error)
+	FindByID(ctx context.Context, id int64) (*model.User, error)
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 }
 
@@ -71,4 +72,19 @@ func (r *userRepo) ExistsByUsername(ctx context.Context, username string) (bool,
 		return false, err
 	}
 	return count > 0, nil
+}
+
+func (r *userRepo) FindByID(ctx context.Context, id int64) (*model.User, error) {
+	var user model.User
+	err := r.db.QueryRowContext(ctx,
+		fmt.Sprintf("SELECT id, username, password, email, created_at, updated_at FROM %s WHERE id = ?", r.usersTable()),
+		id,
+	).Scan(&user.ID, &user.Username, &user.Password, &user.Email, &user.CreatedAt, &user.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
 }

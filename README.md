@@ -102,13 +102,14 @@ JWT 鉴权：
 
 - 签发：`middleware.GenerateToken(secret, ttl, userID, username)`
 - 鉴权中间件：`middleware.Auth(secret)`，校验 `Authorization: Bearer <token>`，通过后可通过 `middleware.GetUserID(c)` / `middleware.GetUsername(c)` 获取用户信息
-- 受保护路由组使用方式：
+- 登录接口 `/api/v1/login` 成功后返回 `data.token`，后续请求携带 `Authorization: Bearer <token>`
+- 受保护路由组已在 `internal/router/router.go` 中启用：
 
 ```go
 v1Auth := v1.Group("")
-v1Auth.Use(middleware.Auth(cfg.JWT.Secret))
+v1Auth.Use(middleware.Auth(jwtSecret))
 {
-    // v1Auth.GET("/profile", userHandler.Profile)
+    v1Auth.GET("/profile", userHandler.Profile)
 }
 ```
 
@@ -157,7 +158,8 @@ mysql:
 |------|------|--------|------|
 | `/health` | GET | - | 健康检查 |
 | `/api/v1/register` | POST | `{"username","password","email"}` | 用户注册 |
-| `/api/v1/login` | POST | `{"username","password"}` | 用户登录 |
+| `/api/v1/login` | POST | `{"username","password"}` | 用户登录（返回 `token`） |
+| `/api/v1/profile` | GET | -（需 `Authorization: Bearer <token>`） | 当前登录用户信息 |
 
 ### 请求示例
 
@@ -166,7 +168,7 @@ mysql:
 ```bash
 curl -X POST http://localhost:8080/api/v1/register \
   -H "Content-Type: application/json" \
-  -d '{\"username\":\"alice\",\"password\":\"123456\",\"email\":\"alice@example.com\"}'
+  -d '{"username":"alice","password":"123456","email":"alice@example.com"}'
 ```
 
 登录：
@@ -175,6 +177,14 @@ curl -X POST http://localhost:8080/api/v1/register \
 curl -X POST http://localhost:8080/api/v1/login \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"123456"}'
+```
+
+获取用户信息:
+
+```bash
+curl -X GET http://localhost:8080/api/v1/profile \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOjEsInVzZXJuYW1lIjoiYWxpY2UiLCJpYXQiOjE3OTc0NzgwNzgsImV4cCI6MTc5NzU2NDQ3OH0.DNZNmd-TgEen1QzNIoJzeZOZtrNqo-J6_Y7v45sYKUc"
 ```
 
 ## 测试结果
